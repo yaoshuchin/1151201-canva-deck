@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI賦能：製作動態視覺化APP</title>
+  <style>
+    :root {
+      --bg-app: #0b0f17;
+      --bg-panel: #131926;
+      --bg-card: rgba(20, 27, 41, 0.92);
+      --border-subtle: rgba(255, 255, 255, 0.12);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --accent: #38bdf8;
+      --accent-strong: #0284c7;
+      --accent-glow: rgba(56, 189, 248, 0.25);
+      --success: #22c55e;
+      --danger: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-app);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Password Gate */
+    .gate-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.14), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(99, 102, 241, 0.14), transparent 45%),
+        #070a11;
+      backdrop-filter: blur(16px);
+    }
+
+    .gate-overlay.hidden {
+      display: none;
+    }
+
+    .gate-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 36px 32px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+      text-align: center;
+    }
+
+    .gate-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 18px;
+    }
+
+    .gate-title {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.4;
+      margin-bottom: 8px;
+    }
+
+    .gate-subtitle {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-bottom: 24px;
+    }
+
+    .gate-form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .gate-input {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(11, 15, 23, 0.9);
+      color: var(--text-primary);
+      font-size: 16px;
+      text-align: center;
+      letter-spacing: 0.18em;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .gate-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .gate-btn {
+      width: 100%;
+      padding: 13px 18px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s, filter 0.2s;
+    }
+
+    .gate-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    .gate-btn:active {
+      transform: scale(0.98);
+    }
+
+    .gate-error {
+      min-height: 20px;
+      font-size: 13px;
+      color: var(--danger);
+      margin-top: 4px;
+    }
+
+    /* Main App Layout */
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+    }
+
+    .app.locked {
+      filter: blur(10px);
+      pointer-events: none;
+    }
+
+    /* Top Bar */
+    .topbar {
+      height: 50px;
+      padding: 0 16px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      flex-shrink: 0;
+    }
+
+    .deck-title {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      color: #4ade80;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-primary);
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    /* Stage */
+    .stage-wrap {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 56px;
+      background: radial-gradient(circle at center, #131b2b 0%, #070a11 100%);
+    }
+
+    .slide-frame {
+      position: relative;
+      width: 100%;
+      max-width: calc((100vh - 134px) * 16 / 9);
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .slide-img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: contain;
+      pointer-events: none;
+    }
+
+    /* Hotspots */
+    .hotspot-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .hotspot {
+      position: absolute;
+      pointer-events: auto;
+      border-radius: 10px;
+      border: 2px dashed rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.06);
+      transition: background 0.18s, border-color 0.18s, box-shadow 0.18s;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .hotspot:hover {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25);
+    }
+
+    .hotspot-tag {
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #e0f2fe;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+    }
+
+    .hotspot:hover .hotspot-tag {
+      opacity: 1;
+    }
+
+    /* Stage Edge Nav */
+    .edge-nav {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 42px;
+      height: 64px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      background: rgba(19, 25, 38, 0.72);
+      color: var(--text-primary);
+      font-size: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.15s;
+      z-index: 10;
+    }
+
+    .edge-nav:hover:not(:disabled) {
+      background: rgba(56, 189, 248, 0.25);
+      border-color: var(--accent);
+    }
+
+    .edge-nav:disabled {
+      opacity: 0.25;
+      cursor: default;
+    }
+
+    .edge-prev { left: 10px; }
+    .edge-next { right: 10px; }
+
+    /* Floating Link Banner on linked slides */
+    .slide-links-bar {
+      position: absolute;
+      bottom: 18px;
+      right: 18px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      max-width: calc(100% - 36px);
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      backdrop-filter: blur(8px);
+      z-index: 15;
+    }
+
+    .slide-links-bar.visible {
+      display: flex;
+    }
+
+    .slide-links-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .slide-link-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background 0.15s;
+    }
+
+    .slide-link-chip:hover {
+      background: rgba(56, 189, 248, 0.3);
+      color: #fff;
+    }
+
+    /* Bottom Bar */
+    .bottombar {
+      height: 54px;
+      padding: 0 16px;
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .page-indicator {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .page-input {
+      width: 44px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-app);
+      color: var(--text-primary);
+      text-align: center;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .scrubber {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 500;
+      background: rgba(7, 10, 17, 0.85);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 1080px;
+      max-height: 86vh;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .modal-body {
+      padding: 20px;
+      overflow-y: auto;
+    }
+
+    .grid-container {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 14px;
+    }
+
+    .thumb-card {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 2px solid transparent;
+      background: #000;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+
+    .thumb-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(56, 189, 248, 0.6);
+    }
+
+    .thumb-card.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-glow);
+    }
+
+    .thumb-card img {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      display: block;
+      object-fit: cover;
+    }
+
+    .thumb-num {
+      position: absolute;
+      bottom: 6px;
+      left: 6px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.78);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .thumb-link-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(2, 132, 199, 0.9);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    /* Links Directory */
+    .links-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .link-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .link-row-info {
+      min-width: 0;
+    }
+
+    .link-row-title {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+
+    .link-row-url {
+      font-size: 12px;
+      color: var(--text-secondary);
+      word-break: break-all;
+    }
+
+    .link-row-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 768px) {
+      .stage-wrap {
+        padding: 10px 8px;
+      }
+      .slide-frame {
+        max-width: 100%;
+      }
+      .edge-nav {
+        width: 34px;
+        height: 46px;
+        font-size: 18px;
+      }
+      .edge-prev { left: 4px; }
+      .edge-next { right: 4px; }
+      .btn-label {
+        display: none;
+      }
+      .slide-links-bar {
+        bottom: 6px;
+        right: 6px;
+        padding: 6px 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Password Gate -->
+  <div id="gateOverlay" class="gate-overlay">
+    <div class="gate-card">
+      <div class="gate-badge">受保護簡報內容</div>
+      <h1 class="gate-title">AI賦能：製作動態視覺化APP</h1>
+      <p class="gate-subtitle">請向管理員或承辦人員洽詢密碼</p>
+      <form id="gateForm" class="gate-form" autocomplete="off">
+        <input
+          id="gateInput"
+          class="gate-input"
+          type="password"
+          inputmode="numeric"
+          placeholder="請輸入存取密碼"
+          required
+          autofocus
+        />
+        <button type="submit" class="gate-btn">解鎖並進入簡報</button>
+        <div id="gateError" class="gate-error" role="alert"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Presentation App -->
+  <div id="app" class="app locked">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand-dot"></span>
+        <span class="deck-title">1151125_(講師版)製作教學使用多模態APP</span>
+      </div>
+      <div class="topbar-right">
+        <span class="status-pill">● 已驗證</span>
+        <button id="btnLinks" class="icon-btn" type="button" title="檢視所有外部連結 (L)">
+          <span>🔗</span><span class="btn-label">連結總覽</span>
+        </button>
+        <button id="btnGrid" class="icon-btn" type="button" title="投影片總覽 (G)">
+          <span>▦</span><span class="btn-label">總覽</span>
+        </button>
+        <button id="btnFullscreen" class="icon-btn" type="button" title="全螢幕 (F)">
+          <span>⛶</span><span class="btn-label">全螢幕</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="stage-wrap" id="stageWrap">
+      <button id="btnPrevEdge" class="edge-nav edge-prev" type="button" aria-label="上一頁">‹</button>
+
+      <div class="slide-frame" id="slideFrame">
+        <img id="slideImg" class="slide-img" src="" alt="簡報投影片" />
+        <div id="hotspotLayer" class="hotspot-layer"></div>
+        <div id="slideLinksBar" class="slide-links-bar"></div>
+      </div>
+
+      <button id="btnNextEdge" class="edge-nav edge-next" type="button" aria-label="下一頁">›</button>
+    </main>
+
+    <footer class="bottombar">
+      <div class="nav-group">
+        <button id="btnPrev" class="icon-btn" type="button">← <span class="btn-label">上一頁</span></button>
+        <div class="page-indicator">
+          <input id="pageInput" class="page-input" type="number" min="1" max="53" value="1" aria-label="頁碼" />
+          <span>/ 53</span>
+        </div>
+        <button id="btnNext" class="icon-btn" type="button"><span class="btn-label">下一頁</span> →</button>
+      </div>
+      <input id="scrubber" class="scrubber" type="range" min="1" max="53" value="1" aria-label="投影片進度條" />
+    </footer>
+  </div>
+
+  <!-- Grid Overview Modal -->
+  <div id="gridModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="投影片總覽">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title">投影片總覽 (共 53 頁)</span>
+        <button id="closeGrid" class="icon-btn" type="button">✕ 關閉</button>
+      </div>
+      <div class="modal-body">
+        <div id="gridContainer" class="grid-container"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Links Directory Modal -->
+  <div id="linksModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="簡報外部連結總覽">
+    <div class="modal-box" style="max-width: 760px;">
+      <div class="modal-header">
+        <span class="modal-title">簡報外部連結總覽</span>
+        <button id="closeLinks" class="icon-btn" type="button">✕ 關閉</button>
+      </div>
+      <div class="modal-body">
+        <div id="linksList" class="links-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const TOTAL_SLIDES = 53;
+      const STORAGE_KEY = "canva_deck_auth_1151201";
+      const TARGET_HASH = 193431042;
+
+      const SLIDE_LINKS = {
+        12: [
+          {
+            label: "正念安頓 (Gemini 分享)",
+            url: "https://share.gemini.google/PTjqlSLxMszJ",
+            boxes: [
+              { left: "74%", top: "20%", width: "11%", height: "18%" },
+              { left: "31%", top: "23%", width: "38%", height: "59%" }
+            ]
+          }
+        ],
+        13: [
+          {
+            label: "任務分配轉盤 (Gemini 分享)",
+            url: "https://share.gemini.google/QU4OpI6Js5eh",
+            boxes: [
+              { left: "74%", top: "20%", width: "11%", height: "18%" },
+              { left: "30%", top: "23%", width: "40%", height: "61%" }
+            ]
+          }
+        ],
+        19: [
+          {
+            label: "【SEL & 班經指令卡】連結",
+            url: "https://sel-class-van.netlify.app",
+            boxes: [
+              { left: "20%", top: "73%", width: "51%", height: "16%" }
+            ]
+          }
+        ],
+        20: [
+          {
+            label: "指令卡底家 (SEL & 班經)",
+            url: "https://sel-class-van.netlify.app",
+            boxes: [
+              { left: "1%", top: "2%", width: "10%", height: "62%" },
+              { left: "11%", top: "2%", width: "76%", height: "96%" }
+            ]
+          }
+        ],
+        21: [
+          {
+            label: "NotebookLM",
+            url: "https://notebook.google.com",
+            boxes: [
+              { left: "85%", top: "2%", width: "11%", height: "15%" }
+            ]
+          }
+        ],
+        30: [
+          {
+            label: "Padlet 分享連結",
+            url: "https://padlet.com/vanessa5881/115-11-25-app-s025qbrpwmopvznipg3q",
+            boxes: [
+              { left: "7%", top: "38%", width: "26%", height: "14%" }
+            ]
+          }
+        ],
+        36: [
+          {
+            label: "水的三態偵探 (Gemini 分享)",
+            url: "https://share.gemini.google/fk2JefsNaEq8",
+            boxes: [
+              { left: "8%", top: "23%", width: "32%", height: "66%" }
+            ]
+          },
+          {
+            label: "面積剪剪貼貼 (Gemini 分享)",
+            url: "https://share.gemini.google/qT051JVIH3vO",
+            boxes: [
+              { left: "53%", top: "20%", width: "35%", height: "68%" }
+            ]
+          }
+        ],
+        38: [
+          {
+            label: "【闖關活動與虛擬教具指令卡】連結",
+            url: "https://subjects-van.netlify.app",
+            boxes: [
+              { left: "20%", top: "75%", width: "65%", height: "16%" }
+            ]
+          }
+        ],
+        39: [
+          {
+            label: "指令卡底家 (學科闖關與教具)",
+            url: "https://subjects-aids-van.netlify.app",
+            boxes: [
+              { left: "1%", top: "8%", width: "10%", height: "70%" }
+            ]
+          }
+        ],
+        43: [
+          {
+            label: "Padlet 分享連結",
+            url: "https://padlet.com/vanessa5881/115-11-25-app-s025qbrpwmopvznipg3q",
+            boxes: [
+              { left: "7%", top: "38%", width: "26%", height: "14%" }
+            ]
+          }
+        ]
+      };
+
+      const gateOverlay = document.getElementById("gateOverlay");
+      const gateForm = document.getElementById("gateForm");
+      const gateInput = document.getElementById("gateInput");
+      const gateError = document.getElementById("gateError");
+      const app = document.getElementById("app");
+
+      const slideImg = document.getElementById("slideImg");
+      const hotspotLayer = document.getElementById("hotspotLayer");
+      const slideLinksBar = document.getElementById("slideLinksBar");
+      const pageInput = document.getElementById("pageInput");
+      const scrubber = document.getElementById("scrubber");
+      const btnPrev = document.getElementById("btnPrev");
+      const btnNext = document.getElementById("btnNext");
+      const btnPrevEdge = document.getElementById("btnPrevEdge");
+      const btnNextEdge = document.getElementById("btnNextEdge");
+
+      const gridModal = document.getElementById("gridModal");
+      const gridContainer = document.getElementById("gridContainer");
+      const linksModal = document.getElementById("linksModal");
+      const linksList = document.getElementById("linksList");
+
+      let currentSlide = 1;
+      let gridBuilt = false;
+
+      function verifyAccessCode(value) {
+        let h = 5381;
+        for (let i = 0; i < value.length; i++) {
+          h = ((h << 5) + h + value.charCodeAt(i)) >>> 0;
+        }
+        return h === TARGET_HASH;
+      }
+
+      function unlockApp() {
+        gateOverlay.classList.add("hidden");
+        app.classList.remove("locked");
+        sessionStorage.setItem(STORAGE_KEY, "1");
+        const initial = parseHashSlide();
+        goToSlide(initial);
+      }
+
+      if (sessionStorage.getItem(STORAGE_KEY) === "1") {
+        unlockApp();
+      }
+
+      gateForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        const val = gateInput.value.trim();
+        if (verifyAccessCode(val)) {
+          gateError.textContent = "";
+          unlockApp();
+        } else {
+          gateError.textContent = "密碼錯誤，請重新輸入";
+          gateInput.value = "";
+          gateInput.focus();
+        }
+      });
+
+      function slideSrc(n) {
+        return "slides/slide-" + String(n).padStart(2, "0") + ".png";
+      }
+
+      function parseHashSlide() {
+        const m = location.hash.match(/^#(\d+)$/);
+        if (!m) return 1;
+        const n = parseInt(m[1], 10);
+        return n >= 1 && n <= TOTAL_SLIDES ? n : 1;
+      }
+
+      function preloadAdjacent(n) {
+        [n - 1, n + 1, n + 2].forEach((idx) => {
+          if (idx >= 1 && idx <= TOTAL_SLIDES) {
+            const img = new Image();
+            img.src = slideSrc(idx);
+          }
+        });
+      }
+
+      function renderHotspots(n) {
+        hotspotLayer.innerHTML = "";
+        slideLinksBar.innerHTML = "";
+        slideLinksBar.classList.remove("visible");
+
+        const items = SLIDE_LINKS[n];
+        if (!items || items.length === 0) return;
+
+        const labelEl = document.createElement("span");
+        labelEl.className = "slide-links-label";
+        labelEl.textContent = "本頁連結：";
+        slideLinksBar.appendChild(labelEl);
+
+        items.forEach((item) => {
+          item.boxes.forEach((box) => {
+            const a = document.createElement("a");
+            a.className = "hotspot";
+            a.href = item.url;
+            a.target = "_blank";
+            a.rel = "noopener noreferrer";
+            a.style.left = box.left;
+            a.style.top = box.top;
+            a.style.width = box.width;
+            a.style.height = box.height;
+            a.setAttribute("aria-label", item.label);
+
+            const tag = document.createElement("span");
+            tag.className = "hotspot-tag";
+            tag.textContent = "🔗 " + item.label;
+            a.appendChild(tag);
+
+            hotspotLayer.appendChild(a);
+          });
+
+          const chip = document.createElement("a");
+          chip.className = "slide-link-chip";
+          chip.href = item.url;
+          chip.target = "_blank";
+          chip.rel = "noopener noreferrer";
+          chip.textContent = "🔗 " + item.label;
+          slideLinksBar.appendChild(chip);
+        });
+
+        slideLinksBar.classList.add("visible");
+      }
+
+      function goToSlide(n) {
+        const clamped = Math.max(1, Math.min(TOTAL_SLIDES, n));
+        currentSlide = clamped;
+        slideImg.src = slideSrc(clamped);
+        slideImg.alt = "簡報第 " + clamped + " 頁";
+        pageInput.value = clamped;
+        scrubber.value = clamped;
+
+        const atStart = clamped === 1;
+        const atEnd = clamped === TOTAL_SLIDES;
+        btnPrev.disabled = atStart;
+        btnPrevEdge.disabled = atStart;
+        btnNext.disabled = atEnd;
+        btnNextEdge.disabled = atEnd;
+
+        if (location.hash !== "#" + clamped) {
+          history.replaceState(null, "", "#" + clamped);
+        }
+
+        renderHotspots(clamped);
+        preloadAdjacent(clamped);
+
+        if (gridBuilt) {
+          document.querySelectorAll(".thumb-card").forEach((el) => {
+            el.classList.toggle("active", Number(el.dataset.slide) === clamped);
+          });
+        }
+      }
+
+      btnPrev.addEventListener("click", () => goToSlide(currentSlide - 1));
+      btnNext.addEventListener("click", () => goToSlide(currentSlide + 1));
+      btnPrevEdge.addEventListener("click", () => goToSlide(currentSlide - 1));
+      btnNextEdge.addEventListener("click", () => goToSlide(currentSlide + 1));
+
+      scrubber.addEventListener("input", () => goToSlide(Number(scrubber.value)));
+      pageInput.addEventListener("change", () => goToSlide(Number(pageInput.value)));
+
+      window.addEventListener("hashchange", () => {
+        if (!app.classList.contains("locked")) {
+          goToSlide(parseHashSlide());
+        }
+      });
+
+      // Grid Overview Modal
+      function openGrid() {
+        if (!gridBuilt) {
+          for (let i = 1; i <= TOTAL_SLIDES; i++) {
+            const card = document.createElement("div");
+            card.className = "thumb-card" + (i === currentSlide ? " active" : "");
+            card.dataset.slide = String(i);
+
+            const img = document.createElement("img");
+            img.loading = "lazy";
+            img.src = slideSrc(i);
+            img.alt = "第 " + i + " 頁";
+            card.appendChild(img);
+
+            const num = document.createElement("span");
+            num.className = "thumb-num";
+            num.textContent = String(i);
+            card.appendChild(num);
+
+            if (SLIDE_LINKS[i]) {
+              const badge = document.createElement("span");
+              badge.className = "thumb-link-badge";
+              badge.textContent = "🔗 " + SLIDE_LINKS[i].length;
+              card.appendChild(badge);
+            }
+
+            card.addEventListener("click", () => {
+              goToSlide(i);
+              gridModal.classList.remove("open");
+            });
+
+            gridContainer.appendChild(card);
+          }
+          gridBuilt = true;
+        }
+        gridModal.classList.add("open");
+      }
+
+      document.getElementById("btnGrid").addEventListener("click", openGrid);
+      document.getElementById("closeGrid").addEventListener("click", () => gridModal.classList.remove("open"));
+      gridModal.addEventListener("click", (e) => {
+        if (e.target === gridModal) gridModal.classList.remove("open");
+      });
+
+      // Links Directory Modal
+      function buildLinksDirectory() {
+        linksList.innerHTML = "";
+        Object.keys(SLIDE_LINKS)
+          .map(Number)
+          .sort((a, b) => a - b)
+          .forEach((slideNum) => {
+            SLIDE_LINKS[slideNum].forEach((item) => {
+              const row = document.createElement("div");
+              row.className = "link-row";
+
+              const info = document.createElement("div");
+              info.className = "link-row-info";
+              const title = document.createElement("div");
+              title.className = "link-row-title";
+              title.textContent = "第 " + slideNum + " 頁｜" + item.label;
+              const url = document.createElement("div");
+              url.className = "link-row-url";
+              url.textContent = item.url;
+              info.appendChild(title);
+              info.appendChild(url);
+
+              const actions = document.createElement("div");
+              actions.className = "link-row-actions";
+
+              const jumpBtn = document.createElement("button");
+              jumpBtn.type = "button";
+              jumpBtn.className = "icon-btn";
+              jumpBtn.textContent = "跳至該頁";
+              jumpBtn.addEventListener("click", () => {
+                goToSlide(slideNum);
+                linksModal.classList.remove("open");
+              });
+
+              const openA = document.createElement("a");
+              openA.className = "slide-link-chip";
+              openA.href = item.url;
+              openA.target = "_blank";
+              openA.rel = "noopener noreferrer";
+              openA.textContent = "開啟連結 ↗";
+
+              actions.appendChild(jumpBtn);
+              actions.appendChild(openA);
+              row.appendChild(info);
+              row.appendChild(actions);
+              linksList.appendChild(row);
+            });
+          });
+      }
+
+      buildLinksDirectory();
+      document.getElementById("btnLinks").addEventListener("click", () => linksModal.classList.add("open"));
+      document.getElementById("closeLinks").addEventListener("click", () => linksModal.classList.remove("open"));
+      linksModal.addEventListener("click", (e) => {
+        if (e.target === linksModal) linksModal.classList.remove("open");
+      });
+
+      // Fullscreen
+      document.getElementById("btnFullscreen").addEventListener("click", () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      });
+
+      // Keyboard Shortcuts
+      document.addEventListener("keydown", (e) => {
+        if (app.classList.contains("locked")) return;
+        if (document.activeElement === pageInput) return;
+
+        if (e.key === "Escape") {
+          gridModal.classList.remove("open");
+          linksModal.classList.remove("open");
+          return;
+        }
+        if (gridModal.classList.contains("open") || linksModal.classList.contains("open")) return;
+
+        if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") {
+          e.preventDefault();
+          goToSlide(currentSlide + 1);
+        } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+          e.preventDefault();
+          goToSlide(currentSlide - 1);
+        } else if (e.key === "Home") {
+          goToSlide(1);
+        } else if (e.key === "End") {
+          goToSlide(TOTAL_SLIDES);
+        } else if (e.key === "g" || e.key === "G") {
+          openGrid();
+        } else if (e.key === "l" || e.key === "L") {
+          linksModal.classList.add("open");
+        } else if (e.key === "f" || e.key === "F") {
+          document.getElementById("btnFullscreen").click();
+        }
+      });
+
+      // Touch Swipe
+      let touchStartX = 0;
+      const stageWrap = document.getElementById("stageWrap");
+      stageWrap.addEventListener("touchstart", (e) => {
+        touchStartX = e.changedTouches[0].clientX;
+      }, { passive: true });
+      stageWrap.addEventListener("touchend", (e) => {
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        if (Math.abs(dx) > 48) {
+          goToSlide(dx < 0 ? currentSlide + 1 : currentSlide - 1);
+        }
+      }, { passive: true });
+    })();
+  </script>
+</body>
+</html>
